@@ -11,7 +11,7 @@ import sys
 
 try:
     import static_ffmpeg
-    static_ffmpeg.add_paths()  # downloads ffmpeg on first run if it isn't installed
+    static_ffmpeg.add_paths(weak=True)  # downloads ffmpeg on first run if it isn't installed
 except ImportError:
     pass
 
@@ -32,15 +32,21 @@ def time_to_seconds(t: str) -> float:
 
 def parse_timestamps(text: str):
     segments = []
-    for part in text.replace("\n", ",").split(","):
+    # drop comment lines first, so a comma inside a comment isn't read as a timestamp
+    lines = [line for line in text.splitlines() if not line.strip().startswith("#")]
+    for part in ",".join(lines).split(","):
         part = part.strip()
-        if not part or part.startswith("#"):
+        if not part:
             continue
         if "-" not in part:
             print(f"skipping {part!r}: expected start-end")
             continue
         start_s, end_s = (x.strip() for x in part.split("-", 1))
-        start, end = time_to_seconds(start_s), time_to_seconds(end_s)
+        try:
+            start, end = time_to_seconds(start_s), time_to_seconds(end_s)
+        except ValueError as e:
+            print(f"skipping {part!r}: {e}")
+            continue
         if end <= start:
             print(f"skipping {part!r}: end is before start")
             continue
